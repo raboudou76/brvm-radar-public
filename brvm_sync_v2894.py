@@ -1,4 +1,5 @@
 """V2.8.9.1 — non-destructive BRVM quote bridge and dividend candidate audit."""
+from brvm_number_display import dataframe
 from datetime import datetime, timezone
 import pandas as pd
 import streamlit as st
@@ -68,7 +69,7 @@ def render_sync_panel(load_market):
         c1.metric('Émetteurs',len(quotes))
         c2.metric('Cours positifs',int(quotes['Cours lu'].notna().sum()))
         c3.metric('Cours absents',int(quotes['Cours lu'].isna().sum()))
-        st.dataframe(quotes,hide_index=True,use_container_width=True)
+        dataframe(quotes,hide_index=True,use_container_width=True)
         st.download_button('Exporter les cours audités (CSV)',quotes.to_csv(index=False,sep=';').encode('utf-8-sig'),
                            'brvm_v2891_cours_audites.csv','text/csv')
         pending=[s for s in quotes['Symbole'] if f'v2891_pending_{s}' in st.session_state]
@@ -90,7 +91,7 @@ def render_sync_panel(load_market):
             df['Type']=df['URL officielle'].str.contains(r'\.pdf(?:[?#]|$)',case=False,regex=True).map({True:'PDF candidat',False:'Navigation / page'})
             df['Statut extraction']='Non lu — brut/net non qualifié'
             st.metric('Avis PDF candidats',int((df['Type']=='PDF candidat').sum()))
-            st.dataframe(df,hide_index=True,use_container_width=True,
+            dataframe(df,hide_index=True,use_container_width=True,
                          column_config={'URL officielle':st.column_config.LinkColumn('URL officielle')})
             st.download_button('Exporter le catalogue des avis (CSV)',df.to_csv(index=False,sep=';').encode('utf-8-sig'),
                                'brvm_v2891_dividendes_candidats.csv','text/csv')

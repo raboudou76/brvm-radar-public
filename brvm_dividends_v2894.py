@@ -1,4 +1,5 @@
 """BRVM Radar V2.8.9.4 — lecture prudente d'avis PDF BRVM, sans écriture financière."""
+from brvm_number_display import dataframe
 import io
 import re
 from urllib.parse import urlparse
@@ -206,7 +207,7 @@ def render_dividend_pdf_audit():
     if candidates.empty:
         st.warning("Aucun montant par action suffisamment explicite détecté. Consulter l'avis original.")
         return
-    st.dataframe(candidates, hide_index=True, use_container_width=True)
+    dataframe(candidates, hide_index=True, use_container_width=True)
     st.download_button("Exporter les candidats audités (CSV)",
         candidates.to_csv(index=False, sep=";").encode("utf-8-sig"),
         "brvm_v2894_dividendes_a_verifier.csv", "text/csv")

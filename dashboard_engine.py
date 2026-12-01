@@ -1,4 +1,5 @@
 """BRVM RADAR: historical financial dashboard. No fabricated years."""
+from brvm_number_display import dataframe, format_number
 import io
 import pandas as pd
 import streamlit as st
@@ -33,8 +34,8 @@ def _bar_labels(values, unit):
     is_millions = "million" in unit.casefold()
     numeric = pd.to_numeric(values, errors="coerce")
     if is_millions and numeric.dropna().abs().max() >= 1000:
-        return [f"{v / 1000:,.2f}".replace(",", " ").replace(".", ",") + " Md" if pd.notna(v) else "" for v in numeric]
-    return [f"{v:,.0f}".replace(",", " ") if pd.notna(v) else "" for v in numeric]
+        return [format_number(v / 1000) + " Md" if pd.notna(v) else "" for v in numeric]
+    return [format_number(v, ",.0f") if pd.notna(v) else "" for v in numeric]
 
 
 def _labeled_histogram(data, column, unit):
@@ -59,9 +60,11 @@ def _labeled_histogram(data, column, unit):
         fig.update_yaxes(range=[0, max_value * 1.20])
     fig.update_layout(
         height=360,
+        separators=", ",
         margin=dict(l=12, r=16, t=42, b=16),
         xaxis_title="Exercice",
         yaxis_title=unit,
+        yaxis=dict(tickformat=",~f"),
         showlegend=False,
         xaxis=dict(type="category"),
     )
@@ -91,7 +94,7 @@ def render_dividend_history(df, unit="FCFA/action", default_tax=12.0):
     st.markdown("#### Dividendes nets par action — cinq derniers exercices disponibles")
     _labeled_histogram(data,"Dividende net",unit)
     st.caption("Le dividende net correspond au profil fiscal sélectionné ou au montant publié, selon la source. Le taux de distribution utilise exclusivement le dividende brut.")
-    st.dataframe(data[[c for c in ["Année","Dividende brut","Dividende net","Statut","Source"] if c in data.columns]],hide_index=True,use_container_width=True)
+    dataframe(data[[c for c in ["Année","Dividende brut","Dividende net","Statut","Source"] if c in data.columns]],hide_index=True,use_container_width=True)
 
 
 def render_history(df,source="Source non précisée", unit="millions FCFA"):
@@ -102,7 +105,7 @@ def render_history(df,source="Source non précisée", unit="millions FCFA"):
     valid=data.dropna(subset=[metric])
     if not valid.empty:
         latest=valid.iloc[-1]
-        st.metric(f"{metric} — {int(latest['Année'])}",f"{latest[metric]:,.0f} M FCFA".replace(","," "))
+        st.metric(f"{metric} — {int(latest['Année'])}",f"{format_number(latest[metric], ',.0f')} M FCFA")
     st.markdown(f"#### {metric} — histogramme annuel")
     _labeled_histogram(data, metric, unit)
     st.markdown("#### Résultat net — histogramme annuel")
@@ -115,7 +118,7 @@ def render_history(df,source="Source non précisée", unit="millions FCFA"):
     gaps=enriched["Année"].diff()
     enriched.loc[gaps!=1,["Croissance activité (%)","Croissance RN (%)"]]=float('nan')
     enriched["Marge nette (%)"]=enriched["Résultat net"]/enriched[metric].replace(0,float('nan'))*100
-    st.dataframe(enriched,hide_index=True,use_container_width=True)
+    dataframe(enriched,hide_index=True,use_container_width=True)
     if "Dividende brut" in df.columns:
         render_dividend_history(df)
     st.download_button("Exporter le dashboard CSV",enriched.to_csv(index=False,sep=";").encode("utf-8-sig"),"brvm_dashboard_historique.csv","text/csv")
@@ -195,7 +198,7 @@ def dashboard_page():
                 max_reports = min(len(reports), 6)
                 count = st.slider("Nombre de rapports à analyser", 1, max_reports, min(4, max_reports))
                 selected = reports[:count]
-                st.dataframe(pd.DataFrame(selected)[["Titre", "URL"]], hide_index=True, use_container_width=True)
+                dataframe(pd.DataFrame(selected)[["Titre", "URL"]], hide_index=True, use_container_width=True)
                 with st.spinner("Chargement automatique des données financières BRVM..."):
                     history, detail, errors, synced = cached_financial_history(tuple((r['URL'],r['Titre']) for r in selected))
                 st.session_state['brvm_fin_history'] = (issuer.strip(), history, detail, errors, synced)
@@ -214,7 +217,7 @@ def dashboard_page():
                 st.warning("Les documents trouvés ne correspondent pas au format reconnu par l'extracteur. Aucun montant n'est inventé.")
             if not detail.empty:
                 st.markdown("#### Traçabilité des montants et contrôle des sources")
-                st.dataframe(detail, hide_index=True, use_container_width=True)
+                dataframe(detail, hide_index=True, use_container_width=True)
                 st.download_button("Exporter les montants sourcés CSV", detail.to_csv(index=False,sep=';').encode('utf-8-sig'), "brvm_extraction_financiere.csv", "text/csv", key="fin_detail_export")
             for error in errors:
                 st.caption("Rapport non exploité : " + error)

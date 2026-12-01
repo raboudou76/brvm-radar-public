@@ -1,4 +1,5 @@
 """V2.8.4: synchronisation financière et préremplissage contrôlé (lecture seule)."""
+from brvm_number_display import dataframe
 import pandas as pd
 from brvm_radar_postgres_v281 import fetch_validated, financial_view, tableau_francais, graphique_financier, graphiques_ratios, libelle_financier
 
@@ -45,17 +46,17 @@ def render_synced_panel(st, ticker=None, title='Historique financier validé', k
     st.markdown('**Montants et croissance annuelle — histogrammes avec courbe de croissance**')
     graphique_financier(st, pivot)
     historique_fr, ratios_fr = tableau_francais(pivot, ratios)
-    st.dataframe(historique_fr.round(3), use_container_width=True)
+    dataframe(historique_fr.round(3), use_container_width=True)
     if not ratios.empty:
         st.markdown('**Ratios de rentabilité — histogrammes individuels**')
         graphiques_ratios(st, pivot, ratios)
-        st.dataframe(ratios_fr.round(2), use_container_width=True)
+        dataframe(ratios_fr.round(2), use_container_width=True)
     st.markdown('**Traçabilité et précision**')
     cols = [c for c in ('fiscal_year','standardized_account','amount_xof','precision','source_page','quality_status') if c in subset]
     details = subset[cols].copy()
     if 'standardized_account' in details:
         details['standardized_account'] = details['standardized_account'].map(libelle_financier)
-    st.dataframe(details.rename(columns={'fiscal_year': 'Exercice', 'standardized_account': 'Indicateur', 'amount_xof': 'Montant (FCFA)', 'precision': 'Précision', 'source_page': 'Page source', 'quality_status': 'Statut'}), hide_index=True, use_container_width=True)
+    dataframe(details.rename(columns={'fiscal_year': 'Exercice', 'standardized_account': 'Indicateur', 'amount_xof': 'Montant (FCFA)', 'precision': 'Précision', 'source_page': 'Page source', 'quality_status': 'Statut'}), hide_index=True, use_container_width=True)
     if (subset['precision'].astype(str) == 'ROUNDED_MILLION').any():
         st.info('Certaines valeurs sont arrondies au million FCFA ; ne pas les interpréter comme exactes au franc près.')
     st.caption('Les marges bancaires et industrielles ne sont pas directement comparables. Les historiques ne remplacent pas des états financiers complets.')
@@ -108,5 +109,5 @@ def render_valuation_reference(st, ticker='SMBC'):
             return
         details = subset[['fiscal_year','standardized_account','amount_xof','precision','source_page']].copy()
         details['standardized_account'] = details['standardized_account'].map(libelle_financier)
-        st.dataframe(details.rename(columns={'fiscal_year':'Exercice','standardized_account':'Indicateur','amount_xof':'Montant (FCFA)','precision':'Précision','source_page':'Page source'}), hide_index=True, use_container_width=True)
+        dataframe(details.rename(columns={'fiscal_year':'Exercice','standardized_account':'Indicateur','amount_xof':'Montant (FCFA)','precision':'Précision','source_page':'Page source'}), hide_index=True, use_container_width=True)
         st.info('Seuls les résultats annuels et capitaux propres vérifiés peuvent être préremplis sur confirmation. Aucun TTM, cours, nombre d’actions, dividende ou hypothèse n’est inventé.')

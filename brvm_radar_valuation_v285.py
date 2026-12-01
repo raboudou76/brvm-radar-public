@@ -1,6 +1,7 @@
 """V2.8.5 — ratios annuels et scénarios conditionnels à partir de données VALIDATED.
 Aucune écriture en base. Les valeurs arrondies restent identifiées.
 """
+from brvm_number_display import dataframe, format_number
 import pandas as pd
 from brvm_radar_sync_v284 import get_valuation_prefill
 
@@ -52,7 +53,7 @@ def render_annual_valuation(st, ticker):
     market=st.session_state.get(f'v286_price_{ticker}')
     price=None
     if market:
-        st.success(f"Clôture {ticker} : {market['price_xof']:,} FCFA — séance du {market['date']} — page PDF {market['pdf_page']}")
+        st.success(f"Clôture {ticker} : {format_number(market['price_xof'], ',')} FCFA — séance du {market['date']} — page PDF {market['pdf_page']}")
         st.link_button('Consulter le BOC officiel',market['url'])
         price=market['price_xof']
     st.markdown('#### V2.8.6.5 — Nombre d’actions : fiche officielle BRVM (prioritaire)')
@@ -89,7 +90,7 @@ def render_annual_valuation(st, ticker):
         st.info('Clique sur « Charger les références annuelles V2.8.5 » pour consulter les chiffres validés de cette société.')
         return
     st.write(f"**{ticker} — exercice {ref['year']}**")
-    st.dataframe(pd.DataFrame([
+    dataframe(pd.DataFrame([
         {'Référence': 'Résultat net annuel', 'Montant (millions FCFA)': ref.get('annual'), 'Précision': ref['precision'].get('Résultat net')},
         {'Référence': 'Capitaux propres', 'Montant (millions FCFA)': ref.get('equity'), 'Précision': ref['precision'].get('Capitaux propres')},
         {'Référence': 'Capitaux propres N-1', 'Montant (millions FCFA)': ref.get('prior_equity'), 'Précision': ref['precision'].get('Capitaux propres N-1')},
@@ -128,10 +129,10 @@ def render_annual_valuation(st, ticker):
 
     shares = active_ref['shares']
     shares_source = f"{active_ref['source']} — {active_ref['reference_date']}"
-    st.info(f"Référence de calcul {ticker} : {shares:,} actions — {active_ref['reference_date']}. Vérification documentaire requise.")
+    st.info(f"Référence de calcul {ticker} : {format_number(shares, ',')} actions — {active_ref['reference_date']}. Vérification documentaire requise.")
     with st.expander('Audit : fiche émetteur historique et extraction du marché', expanded=False):
         if extracted_ref:
-            st.write(f"Nombre extrait : {int(extracted_ref['shares']):,} actions")
+            st.write(f"Nombre extrait : {format_number(int(extracted_ref['shares']), ',')} actions")
             st.caption(f"Date : {extracted_ref.get('reference_date', 'inconnue')} ; source : {extracted_ref.get('url', 'non précisée')}")
             st.caption(f"Justificatif : {extracted_ref.get('evidence', 'non disponible')}")
             if int(extracted_ref['shares']) != shares:
@@ -168,7 +169,7 @@ def render_annual_valuation(st, ticker):
     except ValueError as exc:
         st.error(str(exc))
         return
-    st.dataframe(pd.DataFrame([{'Indicateur': k, 'Valeur': round(v, 4)} for k,v in metrics.items()]), hide_index=True, use_container_width=True)
+    dataframe(pd.DataFrame([{'Indicateur': k, 'Valeur': round(v, 4)} for k,v in metrics.items()]), hide_index=True, use_container_width=True)
     st.caption('PER annuel : cours / BPA annuel. PBR : cours / valeur comptable par action. ROE : résultat net / capitaux propres moyens. Comparer uniquement avec des sociétés du même secteur.')
     from brvm_scoring_v286 import preliminary_score
     prior_net=ref.get('previous')
@@ -176,7 +177,7 @@ def render_annual_valuation(st, ticker):
     equity_growth=100*(ref['equity']/ref['prior_equity']-1) if ref.get('equity') and ref.get('prior_equity') else None
     preliminary=preliminary_score(roe=metrics.get('ROE annuel (%)'),net_growth=growth,per=metrics.get('PER annuel (x)'),pbr=metrics.get('PBR annuel (x)'),equity_growth=equity_growth)
     st.markdown('#### Scoring financier exploratoire V2.8.6')
-    st.dataframe(pd.DataFrame(preliminary['details']),hide_index=True,use_container_width=True)
+    dataframe(pd.DataFrame(preliminary['details']),hide_index=True,use_container_width=True)
     if preliminary['score_100'] is None:
         st.info(f"Score incomplet : {preliminary['points_observed']} points observés sur {preliminary['maximum_observed']} possibles. Aucune note /100 attribuée.")
     else:
@@ -194,7 +195,7 @@ def render_annual_valuation(st, ticker):
             else:
                 try:
                     result = earnings_capitalization(metrics['BPA annuel (FCFA/action)'], required/100, growth/100)
-                    st.metric('Valeur indicative par action (FCFA)', f'{result:,.2f}')
+                    st.metric('Valeur indicative par action (FCFA)', f'{format_number(result, ",.2f")}')
                     st.warning('Scénario très sensible aux hypothèses. Ce résultat ne constitue ni une valeur intrinsèque certifiée ni une recommandation d’investissement.')
                 except ValueError as exc:
                     st.error(str(exc))

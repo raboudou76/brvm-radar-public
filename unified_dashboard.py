@@ -1,4 +1,5 @@
 """Unified BRVM dashboard. Source-backed data only, no demo figures."""
+from brvm_number_display import dataframe
 import unicodedata
 import pandas as pd
 import streamlit as st
@@ -116,10 +117,10 @@ def unified_dashboard_page(market):
         st.warning('Rapports identifiés, mais aucune donnée annuelle exploitable : consulter les motifs ci-dessous.')
     if not result['detail'].empty:
         with st.expander('Traçabilité des montants financiers'):
-            st.dataframe(result['detail'],hide_index=True,use_container_width=True)
+            dataframe(result['detail'],hide_index=True,use_container_width=True)
     if result['reports']:
         with st.expander('Publications financières identifiées'):
-            st.dataframe(pd.DataFrame(result['reports'])[['Titre','URL']],hide_index=True,use_container_width=True)
+            dataframe(pd.DataFrame(result['reports'])[['Titre','URL']],hide_index=True,use_container_width=True)
     for err in result['errors'][:8]:
         st.caption('Rapport non exploité : '+err)
     with st.expander('Contrôle qualité — couverture des données',expanded=False):

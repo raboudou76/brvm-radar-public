@@ -1,6 +1,7 @@
 """BRVM Radar V2.8.1: lecture seule des faits financiers VALIDATED.
 Aucun secret n'est stocké dans ce fichier.
 """
+from brvm_number_display import dataframe
 import pandas as pd
 
 COLUMNS = ['ticker','company_name','fiscal_year','standardized_account','amount_xof',
@@ -210,7 +211,7 @@ def render_page(st):
     c.metric('Lignes ambiguës exclues', len(excluded))
     if not excluded.empty:
         st.warning('Des doublons par société, exercice et indicateur ont été exclus des calculs.')
-        st.dataframe(excluded, hide_index=True, use_container_width=True)
+        dataframe(excluded, hide_index=True, use_container_width=True)
     if valid.empty:
         st.warning('Aucune observation validée exploitable.')
         return
@@ -219,16 +220,16 @@ def render_page(st):
     ticker = st.selectbox('Société', sorted(valid['ticker'].unique()), key='v281_ticker')
     subset = valid.loc[valid['ticker'].eq(ticker)]
     st.caption('Les montants sont en FCFA ; les graphiques sont en millions FCFA. La précision est indiquée ligne par ligne.')
-    st.dataframe(subset, hide_index=True, use_container_width=True,
+    dataframe(subset, hide_index=True, use_container_width=True,
                  column_config={'report_url': st.column_config.LinkColumn('Rapport source')})
     pivot, ratios = financial_view(valid, ticker)
     if not pivot.empty:
         st.subheader('Historique financier (millions FCFA)')
         graphique_financier(st, pivot)
         historique_fr, ratios_fr = tableau_francais(pivot, ratios)
-        st.dataframe(historique_fr.round(3), use_container_width=True)
+        dataframe(historique_fr.round(3), use_container_width=True)
     if not ratios.empty:
         st.subheader('Croissance et rentabilité — ratios indicatifs')
         graphiques_ratios(st, pivot, ratios)
-        st.dataframe(tableau_francais(pivot, ratios)[1].round(2), use_container_width=True)
+        dataframe(tableau_francais(pivot, ratios)[1].round(2), use_container_width=True)
     st.warning('BPA, PER, PBR et valeur intrinsèque non calculés ici : actions en circulation, cours daté et autres données doivent être vérifiés. Les valeurs arrondies ne sont pas exactes au franc près.')

@@ -1,3 +1,4 @@
+from brvm_number_display import dataframe, format_number
 import io, re, os
 from datetime import datetime, timezone
 from urllib.parse import urljoin
@@ -159,7 +160,7 @@ elif menu=='Vue du marché':
     a.metric('Titres disponibles',len(df));b.metric('En hausse',int((df['Variation %']>0).sum()));c.metric('En baisse',int((df['Variation %']<0).sum()));d.metric('Valeur échangée estimée',f"{(df['Clôture']*df['Volume']).sum()/1e9:.2f} Md FCFA")
     q=st.text_input('Rechercher un titre ou une société')
     view=df[df['Symbole'].str.contains(q,case=False,na=False)|df['Société'].str.contains(q,case=False,na=False)] if q else df
-    st.dataframe(view,use_container_width=True,hide_index=True)
+    dataframe(view,use_container_width=True,hide_index=True)
     st.download_button('Télécharger les cotations CSV',view.to_csv(index=False).encode('utf-8-sig'),'brvm_cotations.csv','text/csv')
 
 elif menu=='Radar court terme':
@@ -167,14 +168,14 @@ elif menu=='Radar court terme':
     ranked=score_session(df)
     st.subheader('Radar de séance — 100 points (provisoire)')
     st.caption('50 points : rang de valeur échangée estimée · 50 points : variation de séance bornée entre −7,5 % et +7,5 %. Ce score ne prédit pas la performance future.')
-    st.dataframe(ranked[['Symbole','Société','Clôture','Variation %','Volume','Valeur échangée estimée','Signal séance /100']],use_container_width=True,hide_index=True)
+    dataframe(ranked[['Symbole','Société','Clôture','Variation %','Volume','Valeur échangée estimée','Signal séance /100']],use_container_width=True,hide_index=True)
     st.download_button('Exporter le radar CSV',ranked.to_csv(index=False).encode('utf-8-sig'),'brvm_radar_session.csv','text/csv')
 
 elif menu=='Fiche action':
     symbol=st.selectbox('Action',sorted(df['Symbole'].tolist()))
     row=df[df['Symbole']==symbol].iloc[0]
     st.subheader(row['Société'])
-    a,b,c=st.columns(3);a.metric('Cours de clôture',f"{row['Clôture']:,.0f} FCFA");b.metric('Variation séance',f"{row['Variation %']:+.2f}%");c.metric('Volume',f"{row['Volume']:,.0f}")
+    a,b,c=st.columns(3);a.metric('Cours de clôture',f"{format_number(row['Clôture'], ',.0f')} FCFA");b.metric('Variation séance',f"{row['Variation %']:+.2f}%");c.metric('Volume',f"{format_number(row['Volume'], ',.0f')}")
     render_synced_panel(st, ticker=symbol, title='V2.8.4 — Données financières de cette action', key='v282_fiche')
     st.info('Le score Opportunity et la valorisation intrinsèque restent soumis à des données complémentaires vérifiées.')
 
@@ -201,7 +202,7 @@ elif menu=='Actualisation T1 / S1 / T3':
             if found.empty:st.warning('Aucune ligne reconnue avec assez de certitude. Saisis les montants vérifiés dans le rapport ci-dessous.')
             else:
                 st.info('Extraction candidate : vérifier les montants et les colonnes avec le PDF avant de les recopier.')
-                st.dataframe(found,hide_index=True,use_container_width=True)
+                dataframe(found,hide_index=True,use_container_width=True)
         except Exception as exc:st.warning('Lecture PDF non concluante : '+str(exc))
     st.markdown('#### Calcul contrôlé — montants en millions FCFA')
     st.caption('Renseigner les montants publiés, en distinguant exercice annuel N−1, cumul intermédiaire N et cumul intermédiaire N−1.')
@@ -219,8 +220,8 @@ elif menu=='Actualisation T1 / S1 / T3':
             try:
                 r=compute_ttm(annual*1_000_000,current*1_000_000,prior*1_000_000,shares,quote or None)
                 a,b,c=st.columns(3)
-                a.metric('Résultat net TTM',f"{r['Résultat net TTM (FCFA)']/1_000_000:,.2f} M FCFA")
-                b.metric('BPA TTM',f"{r['BPA TTM (FCFA)']:,.2f} FCFA")
+                a.metric('Résultat net TTM',f"{format_number(r['Résultat net TTM (FCFA)']/1_000_000, ',.2f')} M FCFA")
+                b.metric('BPA TTM',f"{format_number(r['BPA TTM (FCFA)'], ',.2f')} FCFA")
                 c.metric('PER TTM',f"{r['PER TTM']:.2f}x" if r['PER TTM'] is not None else 'Cours requis')
                 if r['Variation période (%)'] is not None:st.metric('Variation du résultat net cumulé',f"{r['Variation période (%)']:+.1f} %")
                 st.caption('PER historique TTM = cours daté / BPA TTM ; non applicable si BPA ≤ 0. Les données sont déclarées par l’utilisateur, pas certifiées par le moteur.')
@@ -305,7 +306,7 @@ elif menu=='Valorisation et dividendes':
     from brvm_sources_v2884 import notice_for, estimate_net_from_notice
     active_share_ref = share_reference(ticker_pg)
     if active_share_ref:
-        st.info(f"Référence active du capital — {ticker_pg} : {active_share_ref['shares']:,} actions "
+        st.info(f"Référence active du capital — {ticker_pg} : {format_number(active_share_ref['shares'], ',')} actions "
                 f"(date de référence : {active_share_ref['as_of']}). "
                 'Une fiche historique peut afficher un autre nombre : elle ne remplace pas la référence active.')
         st.caption('Justificatif capital : ' + active_share_ref['source'])
@@ -399,7 +400,7 @@ elif menu=='Valorisation et dividendes':
                 pass
     if isinstance(saved_price, dict) and saved_price.get('price', 0) > 0:
         st.caption(f"Dernier cours officiel mémorisé pour {ticker_pg} : "
-                   f"{saved_price['price']:,.0f} FCFA — séance {saved_price.get('date') or 'non datée'}. "
+                   f"{format_number(saved_price['price'], ',.0f')} FCFA — séance {saved_price.get('date') or 'non datée'}. "
                    "Référence de session, non garantie en temps réel.")
     elif not st.session_state.get(price_key):
         st.warning('Aucun cours officiel positif disponible pour cette société dans cette session. '
@@ -452,9 +453,9 @@ elif menu=='Valorisation et dividendes':
     if st.session_state.get(f'v286_shares_{ticker_pg}'):
         item = st.session_state[f'v286_shares_{ticker_pg}']
         if ticker_pg not in ('BOAB', 'SMBC'):
-            st.caption(f"Actions extraites pour {ticker_pg} : {int(item['shares']):,} — référence {item.get('reference_date', 'non précisée')} ; transfert au formulaire soumis à confirmation.")
+            st.caption(f"Actions extraites pour {ticker_pg} : {format_number(int(item['shares']), ',')} — référence {item.get('reference_date', 'non précisée')} ; transfert au formulaire soumis à confirmation.")
         else:
-            st.caption(f"Fiche historique BOAB (audit uniquement) : {int(item['shares']):,} actions — référence {item.get('reference_date', 'non précisée')} ; sans transfert au formulaire.")
+            st.caption(f"Fiche historique BOAB (audit uniquement) : {format_number(int(item['shares']), ',')} actions — référence {item.get('reference_date', 'non précisée')} ; sans transfert au formulaire.")
     # Appliquer les valeurs documentées avant la création des widgets Streamlit.
     if st.session_state.get('v286_apply_pending') == ticker_pg:
         st.session_state['v286_apply_pending'] = None
@@ -486,7 +487,7 @@ elif menu=='Valorisation et dividendes':
     if pdf is not None:
         try:
             detected=extract_equity_from_pdf(pdf.getvalue())
-            if detected: st.success(f"Capitaux propres détectés (page {detected['page']}) : {detected['equity_m']:,.0f} et {detected['prior_equity_m']:,.0f} millions FCFA. Vérifier les colonnes et unités du PDF.")
+            if detected: st.success(f"Capitaux propres détectés (page {detected['page']}) : {format_number(detected['equity_m'], ',.0f')} et {format_number(detected['prior_equity_m'], ',.0f')} millions FCFA. Vérifier les colonnes et unités du PDF.")
             else: st.warning('Ligne CAPITAUX PROPRES non reconnue : renseigner les montants manuellement.')
         except Exception as exc: st.warning(f'Extraction PDF impossible : {exc}')
     a,b=st.columns(2)
@@ -563,7 +564,7 @@ elif menu=='Valorisation et dividendes':
         else:
             net = None
             st.warning('Dividende net indisponible : renseigner un net publié ou un brut avec taux documenté.')
-        st.metric('Dividende net par action',f'{net:,.2f} FCFA' if net is not None else 'N/D')
+        st.metric('Dividende net par action',f'{format_number(net, ",.2f")} FCFA' if net is not None else 'N/D')
         if not rate_available:
             st.caption('Aucun taux automatique validé pour cette catégorie fiscale.')
         source=st.text_input('Source du rapport financier',value=ref.get('financial_source',''),key=valuation_key('financial_source'))
@@ -606,8 +607,8 @@ elif menu=='Valorisation et dividendes':
                 st.caption(f'Société : {soc} · Date cours : {date or "non renseignée"} · Source : {source or "non précisée"} · Dividende : {dividend_source or "non précisée"}')
                 cols=st.columns(4)
                 for i,k in enumerate(['BPA TTM','PER TTM','VMC par action','PBR']):
-                    v=r[k]; cols[i].metric(k,f'{v:,.2f}' if v is not None else 'N/D')
-                st.dataframe(pd.DataFrame([{'Indicateur':k,'Valeur':v} for k,v in r.items()]),hide_index=True,use_container_width=True)
+                    v=r[k]; cols[i].metric(k,f'{format_number(v, ",.2f")}' if v is not None else 'N/D')
+                dataframe(pd.DataFrame([{'Indicateur':k,'Valeur':v} for k,v in r.items()]),hide_index=True,use_container_width=True)
                 st.markdown('### Interprétation des indicateurs de valorisation')
                 st.caption('Seuils issus du tableau de référence fourni : ils ne sont pas encore calibrés statistiquement sur la BRVM. Une lecture favorable ne constitue pas une recommandation d’achat.')
                 with st.expander('Adapter les seuils de la grille (facultatif)'):
@@ -619,7 +620,7 @@ elif menu=='Valorisation et dividendes':
                         thresholds[metric]=(lo,hi)
                 try:
                     readings=interpret_valuation(r,price,thresholds)
-                    st.dataframe(pd.DataFrame(readings),hide_index=True,use_container_width=True)
+                    dataframe(pd.DataFrame(readings),hide_index=True,use_container_width=True)
                     st.download_button('Exporter les interprétations CSV',pd.DataFrame(readings).to_csv(index=False,sep=';').encode('utf-8-sig'),'brvm_interpretations_v172.csv','text/csv',key='v172_export')
                     available=[x for x in readings if x['Valeur'] is not None]
                     if len(available)<4:st.info('Certains ratios ne sont pas interprétables : vérifier cours, BPA TTM et capitaux propres.')
@@ -637,7 +638,7 @@ elif menu=='Analyser un PDF':
         try:
             overview,extracted=extract_pdf(uploaded.getvalue())
             st.markdown('#### Diagnostic du document')
-            st.dataframe(overview,hide_index=True,use_container_width=True)
+            dataframe(overview,hide_index=True,use_container_width=True)
             st.metric('Tableaux candidats',len(extracted))
             if not extracted:
                 st.warning('Aucun tableau lisible reconnu. Vérifiez si le rapport est un scan. Essayez un PDF natif ou une extraction manuelle contrôlée.')
@@ -647,7 +648,7 @@ elif menu=='Analyser un PDF':
                                    mime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
                 for i,item in enumerate(extracted[:40]):
                     with st.expander(f"Page {item['page']} · Tableau {i+1} · {item['method']}"):
-                        st.dataframe(item['data'],hide_index=True,use_container_width=True)
+                        dataframe(item['data'],hide_index=True,use_container_width=True)
                         st.download_button('Exporter CSV',item['data'].to_csv(index=False,header=False,sep=';').encode('utf-8-sig'),
                                            file_name=f"tableau_page_{item['page']}_{i+1}.csv",mime='text/csv',key=f'extract_{i}')
                 if len(extracted)>40: st.caption('40 premiers tableaux affichés ; export Excel limité à 80 tableaux.')
@@ -669,7 +670,7 @@ elif menu=='Analyse fondamentale':
             st.error(f'Recherche impossible : {exc}')
     results=st.session_state.get('auto_results',[])
     if results:
-        st.dataframe(pd.DataFrame(results),hide_index=True,use_container_width=True,column_config={'URL':st.column_config.LinkColumn('Ouvrir la publication'),'Page source':st.column_config.LinkColumn('Source')})
+        dataframe(pd.DataFrame(results),hide_index=True,use_container_width=True,column_config={'URL':st.column_config.LinkColumn('Ouvrir la publication'),'Page source':st.column_config.LinkColumn('Source')})
         pdfs=[x for x in results if x['PDF']]
         if pdfs:
             chosen=st.selectbox('Choisir un PDF officiel à examiner',range(len(pdfs)),format_func=lambda i:pdfs[i]['Titre'][:110]+' · '+pdfs[i]['URL'].split('/')[-1][:45])
@@ -691,13 +692,13 @@ elif menu=='Analyse fondamentale':
         if not indicators.empty:
             st.markdown('### États financiers structurés — extraction expérimentale')
             st.caption('Montants et années détectés depuis la position des textes dans le PDF. Les chiffres ne sont pas certifiés.')
-            st.dataframe(indicators,hide_index=True,use_container_width=True)
+            dataframe(indicators,hide_index=True,use_container_width=True)
             st.download_button('📥 Télécharger les indicateurs (CSV)',indicators.to_csv(index=False,sep=';').encode('utf-8-sig'),'brvm_indicateurs_extraits.csv','text/csv',key='structured_csv')
             fundamentals, ratios_table, analysis = fundamental_analysis(indicators)
             if not fundamentals.empty:
                 st.markdown('### Analyse fondamentale calculée automatiquement')
                 st.caption('Données en millions FCFA. Les ratios sont dérivés uniquement des valeurs extraites, avec renvoi à la page source. Vérifiez les chiffres avant toute décision.')
-                st.dataframe(fundamentals,hide_index=True,use_container_width=True)
+                dataframe(fundamentals,hide_index=True,use_container_width=True)
                 st.download_button('Exporter les états financiers normalisés CSV',fundamentals.to_csv(index=False,sep=';').encode('utf-8-sig'),'brvm_etats_normalises.csv','text/csv',key='fundamental_export')
                 st.markdown('### Dashboard financier — histogrammes annuels')
                 st.caption('Historique limité aux exercices présents dans le rapport extrait. Pour les banques, utiliser le PNB lorsque disponible.')
@@ -707,7 +708,7 @@ elif menu=='Analyse fondamentale':
                 else:
                     render_history(hist,source=extracted['source'])
                 st.markdown('#### Ratios fondamentaux')
-                st.dataframe(ratios_table,hide_index=True,use_container_width=True)
+                dataframe(ratios_table,hide_index=True,use_container_width=True)
                 st.download_button('Exporter les ratios CSV',ratios_table.to_csv(index=False,sep=';').encode('utf-8-sig'),'brvm_ratios.csv','text/csv',key='ratios_export')
                 if analysis['ready']:
                     st.success('Contrôle du bilan réussi pour les périodes détectées. Cela ne certifie pas tous les postes.')
@@ -723,7 +724,7 @@ elif menu=='Analyse fondamentale':
                 else:
                     st.write('Réconciliation indicative des flux (millions FCFA)')
                     bridge_rows=[('Flux opérationnels',bridge['operating']),('Flux investissements (signés)',bridge['investing']),('Flux de financement (signés)',bridge['financing']),('Dividendes versés',bridge['dividends']),('Emprunts nets estimés = financement + dividendes',bridge['net_borrowing_proxy']),('FCFE estimé = opérationnels + investissements + emprunts nets',bridge['fcfe_proxy'])]
-                    st.dataframe(pd.DataFrame(bridge_rows,columns=['Poste','Millions FCFA']),hide_index=True,use_container_width=True)
+                    dataframe(pd.DataFrame(bridge_rows,columns=['Poste','Millions FCFA']),hide_index=True,use_container_width=True)
                     st.warning('Le FCFE estimé repose sur une seule année et une hypothèse de réconciliation. Les variations du BFR peuvent le rendre non représentatif. Aucun résultat n’est une recommandation d’achat.')
                     confirmed=st.checkbox('Je confirme avoir vérifié le nombre d’actions en circulation et l’absence d’autres flux de capitaux propres significatifs dans le rapport complet.',key='v15_confirm')
                     shares_text=st.text_input('Nombre d’actions en circulation (obligatoire ; aucune valeur présumée)',value='',key='v15_shares')
@@ -750,31 +751,31 @@ elif menu=='Analyse fondamentale':
                                     st.session_state['v15_source']=extracted['source']
                             except (ValueError,OverflowError) as exc:st.error('Nombre d’actions ou hypothèses invalides : '+str(exc))
                     if st.session_state.get('v15_source')==extracted['source'] and 'v15_results' in st.session_state:
-                        st.dataframe(st.session_state['v15_results'],hide_index=True,use_container_width=True)
+                        dataframe(st.session_state['v15_results'],hide_index=True,use_container_width=True)
                         st.download_button('Exporter les scénarios V1.5 (CSV)',st.session_state['v15_results'].to_csv(index=False,sep=';').encode('utf-8-sig'),'brvm_v15_valorisation.csv','text/csv',key='v15_export')
 
             if not checks.empty:
                 st.markdown('#### Contrôles de cohérence')
-                st.dataframe(checks,hide_index=True,use_container_width=True)
+                dataframe(checks,hide_index=True,use_container_width=True)
             if not detailed.empty:
                 with st.expander('Voir les lignes financières détectées et leurs pages'):
-                    st.dataframe(detailed,hide_index=True,use_container_width=True)
+                    dataframe(detailed,hide_index=True,use_container_width=True)
             st.info('Extraction expérimentale adaptée aux états de synthèse en colonnes côte à côte. Vérifiez chaque montant avec le PDF avant tout calcul de valorisation.')
         else:
             st.warning('Le format de ce rapport ne correspond pas encore à un modèle de tableau structuré reconnu. Aucun chiffre ne sera inventé.')
-        st.dataframe(extracted['overview'],hide_index=True,use_container_width=True)
+        dataframe(extracted['overview'],hide_index=True,use_container_width=True)
         candidates=extracted['candidates']
         if candidates.empty:
             st.warning('Aucune ligne financière reconnue avec une certitude suffisante. Consultez les tableaux bruts ou essayez un autre rapport. Aucun ratio automatique ne sera affiché.')
         else:
             st.markdown('#### Montants détectés — non certifiés')
-            st.dataframe(candidates,hide_index=True,use_container_width=True)
+            dataframe(candidates,hide_index=True,use_container_width=True)
             st.download_button('Exporter les montants candidats CSV',candidates.to_csv(index=False,sep=';').encode('utf-8-sig'),'brvm_montants_a_verifier.csv','text/csv')
         if extracted['tables']:
             st.download_button('Exporter les tableaux du PDF (Excel)',tables_excel(extracted['tables']),'brvm_tableaux_a_verifier.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
             for i,item in enumerate(extracted['tables'][:15]):
                 with st.expander(f"Page {item['page']} · Tableau {i+1} · {item['method']}"):
-                    st.dataframe(item['data'],hide_index=True,use_container_width=True)
+                    dataframe(item['data'],hide_index=True,use_container_width=True)
         st.caption('Les résultats de valorisation V1.5 restent conditionnés à la vérification du capital, des flux et des hypothèses. Aucune donnée manquante n’est remplacée par zéro.')
     st.link_button('Voir toutes les publications officielles', 'https://www.brvm.org/fr/type-document/etats-financiers?page=1')
 
@@ -815,11 +816,11 @@ elif menu=='Valeur intrinsèque':
         result=st.session_state.get('intrinsic_result')
         if result and result[0]==method:
             value=result[1]
-            st.metric('Valeur intrinsèque modélisée',f'{value:,.0f} FCFA / action')
+            st.metric('Valeur intrinsèque modélisée',f'{format_number(value, ",.0f")} FCFA / action')
             if result[3]>0 and value>0:st.metric('Décote / prime par rapport au cours',f'{(value/result[3]-1)*100:+.1f} %')
             st.markdown('#### Prix d’achat selon la marge de sécurité')
             prices=pd.DataFrame([{'Marge de sécurité':f'{m} %','Prix maximum FCFA':round(value*(1-m/100),2)} for m in (10,20,30)])
-            st.dataframe(prices,hide_index=True,use_container_width=True)
+            dataframe(prices,hide_index=True,use_container_width=True)
             st.download_button('Exporter la valorisation CSV',prices.to_csv(index=False,sep=';').encode('utf-8-sig'),'valorisation_scenarios.csv','text/csv')
             if not result[2].strip():st.warning('La période et la source ne sont pas documentées. Résultat non vérifiable.')
     except ValueError as exc:st.error(str(exc))
@@ -837,8 +838,8 @@ elif menu=='Portefeuille':
     if st.session_state.positions:
         p=pd.DataFrame(st.session_state.positions).merge(df[['Symbole','Clôture']],on='Symbole',how='left')
         p['Coût']=p['Quantité']*p['Prix de revient'];p['Valeur']=p['Quantité']*p['Clôture'];p['P/L']=p['Valeur']-p['Coût']
-        st.dataframe(p,hide_index=True,use_container_width=True)
-        st.metric('Plus-value / moins-value latente hors frais',f"{p['P/L'].sum():,.0f} FCFA")
+        dataframe(p,hide_index=True,use_container_width=True)
+        st.metric('Plus-value / moins-value latente hors frais',f"{format_number(p['P/L'].sum(), ',.0f')} FCFA")
         st.download_button(
             '📥 Exporter le portefeuille CSV',
             data=p.to_csv(index=False, sep=';').encode('utf-8-sig'),

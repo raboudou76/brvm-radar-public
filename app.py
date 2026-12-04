@@ -131,6 +131,15 @@ st.title('◈ BRVM RADAR')
 st.caption('Bêta publique · Plateforme indépendante de recherche et d’aide à la décision · Données non garanties en temps réel')
 st.info('Données issues de pages publiques BRVM lorsque la connexion fonctionne. Vérifiez toujours la date, le volume et le cours sur la source officielle. Ce service n’est pas affilié à la BRVM.')
 
+palc_enabled = False
+if menu == 'Fiche action':
+    from streamlit.errors import StreamlitSecretNotFoundError
+
+    try:
+        palc_enabled = st.secrets.get('PALC_CLIENT_SERIES_ENABLED', False) is True
+    except StreamlitSecretNotFoundError:
+        pass
+
 if menu in ['Dashboard financier','Vue du marché','Radar court terme','Fiche action','Portefeuille']:
     try: df,updated=load_market()
     except Exception as exc:
@@ -139,8 +148,11 @@ if menu in ['Dashboard financier','Vue du marché','Radar court terme','Fiche ac
         if menu == 'Dashboard financier':
             st.subheader('V2.8.4 — Historique financier et croissance')
             render_synced_panel(st, title='Données validées indépendantes des cotations', key='v282_offline')
-        st.stop()
-    st.caption(f'Dernière mise à jour indiquée par la source : {updated} · {len(df)} titres récupérés')
+        if not palc_enabled:
+            st.stop()
+        df = pd.DataFrame(columns=['Symbole'])
+    else:
+        st.caption(f'Dernière mise à jour indiquée par la source : {updated} · {len(df)} titres récupérés')
 
 if menu=='Synchronisation BRVM':
     from brvm_sync_v2894 import render_sync_panel
@@ -171,11 +183,27 @@ elif menu=='Radar court terme':
     st.download_button('Exporter le radar CSV',ranked.to_csv(index=False).encode('utf-8-sig'),'brvm_radar_session.csv','text/csv')
 
 elif menu=='Fiche action':
-    symbol=st.selectbox('Action',sorted(df['Symbole'].tolist()))
-    row=df[df['Symbole']==symbol].iloc[0]
-    st.subheader(row['Société'])
-    a,b,c=st.columns(3);a.metric('Cours de clôture',f"{row['Clôture']:,.0f} FCFA");b.metric('Variation séance',f"{row['Variation %']:+.2f}%");c.metric('Volume',f"{row['Volume']:,.0f}")
-    if symbol == 'PALC':
+    symbols = set(df['Symbole'].tolist())
+    if palc_enabled:
+        symbols.add('PALC')
+    if not symbols:
+        st.info('Aucun titre disponible.')
+        st.stop()
+
+    symbol = st.selectbox('Action', sorted(symbols))
+    quotes = df.loc[df['Symbole'].eq(symbol)]
+    if quotes.empty:
+        st.subheader('PALMCI')
+        st.info('Cotation de séance indisponible pour PALC.')
+    else:
+        row = quotes.iloc[0]
+        st.subheader(row['Société'])
+        close, change, volume = st.columns(3)
+        close.metric('Cours de clôture', f"{row['Clôture']:,.0f} FCFA")
+        change.metric('Variation séance', f"{row['Variation %']:+.2f}%")
+        volume.metric('Volume', f"{row['Volume']:,.0f}")
+
+    if symbol == 'PALC' and palc_enabled:
         from brvm_palc_client import render_palc_client
         render_palc_client(st)
     render_synced_panel(st, ticker=symbol, title='V2.8.4 — Données financières de cette action', key='v282_fiche')

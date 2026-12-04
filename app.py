@@ -175,6 +175,9 @@ elif menu=='Fiche action':
     row=df[df['Symbole']==symbol].iloc[0]
     st.subheader(row['Société'])
     a,b,c=st.columns(3);a.metric('Cours de clôture',f"{row['Clôture']:,.0f} FCFA");b.metric('Variation séance',f"{row['Variation %']:+.2f}%");c.metric('Volume',f"{row['Volume']:,.0f}")
+    if symbol == 'PALC':
+        from brvm_palc_client import render_palc_client
+        render_palc_client(st)
     render_synced_panel(st, ticker=symbol, title='V2.8.4 — Données financières de cette action', key='v282_fiche')
     st.info('Le score Opportunity et la valorisation intrinsèque restent soumis à des données complémentaires vérifiées.')
 

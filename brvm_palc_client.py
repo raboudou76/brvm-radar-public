@@ -47,7 +47,7 @@ def comparison(rows):
 
 
 def render_palc_client(st):
-    if st.secrets.get('PALC_CLIENT_SERIES_ENABLED', False) is not True:
+    if st.secrets.get('PALC_CLIENT_SERIES_ENABLED', True) is not True:
         return
 
     @st.cache_data(ttl=300, show_spinner=False)

@@ -136,7 +136,7 @@ if menu == 'Fiche action':
     from streamlit.errors import StreamlitSecretNotFoundError
 
     try:
-        palc_enabled = st.secrets.get('PALC_CLIENT_SERIES_ENABLED', False) is True
+        palc_enabled = st.secrets.get('PALC_CLIENT_SERIES_ENABLED', True) is True
     except StreamlitSecretNotFoundError:
         pass
 

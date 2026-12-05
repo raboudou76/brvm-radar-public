@@ -134,7 +134,7 @@ st.info('Données issues de pages publiques BRVM lorsque la connexion fonctionne
 enabled_series = {}
 if menu == 'Fiche action':
     from streamlit.errors import StreamlitSecretNotFoundError
-    from brvm_client_series import COMPANIES, render_client_series
+    from brvm_annual_series import COMPANIES, render_client_series
 
     try:
         enabled_series = {

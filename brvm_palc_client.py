@@ -27,11 +27,19 @@ def fetch_palc_series(database_url):
             ])
 
 
+def published_window(rows):
+    accounts = rows['indicator'].isin(('TOTAL_ASSETS', 'EQUITY', 'NET_INCOME'))
+    last_year = rows.loc[accounts, 'year'].max()
+    if pd.isna(last_year):
+        return range(0)
+    return range(int(last_year) - 4, int(last_year) + 1)
+
+
 def comparison(rows):
-    rows = rows.loc[rows['indicator'].isin(SERIES)]
+    years = published_window(rows)
+    rows = rows.loc[rows['indicator'].isin(SERIES) & rows['year'].isin(years)]
     if rows.duplicated(['year', 'indicator']).any():
         raise ValueError('Plusieurs observations pour le même exercice et indicateur.')
-    years = sorted(rows['year'].unique())[-5:]
     amounts = rows.set_index(['year', 'indicator'])['amount']
     result = []
     for indicator, (label, unit, divisor, decimals) in SERIES.items():
@@ -61,12 +69,13 @@ def render_palc_client(st):
     except Exception:
         st.warning('La comparaison annuelle PALMCI est temporairement indisponible.')
         return
-    if rows.empty:
+    if len(table.columns) == 2:
         st.info('Aucun exercice disponible pour cette comparaison.')
         return
 
     st.dataframe(table, hide_index=True, use_container_width=True)
-    for (url, page), source_rows in rows.groupby(['source', 'page']):
+    visible = rows.loc[rows['year'].isin(published_window(rows)) & rows['indicator'].isin(SERIES)]
+    for (url, page), source_rows in visible.groupby(['source', 'page']):
         labels = dict.fromkeys(SERIES[code][0] for code in source_rows['indicator'])
         years = ', '.join(map(str, sorted(source_rows['year'].unique())))
         st.caption(f"{years} · {', '.join(labels)} · [Source]({url}) · PDF p. {page}")

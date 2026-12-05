@@ -12,8 +12,9 @@ SERIES = {
 
 
 COMPANIES = {
-    'PALC': ('PALMCI', 'PALC_CLIENT_SERIES_ENABLED', True, 'v_radar_palc_client_series'),
-    'SPHC': ('SAPH', 'SAPH_CLIENT_SERIES_ENABLED', True, 'v_radar_saph_client_series'),
+    'PALC': ('PALMCI', 'PALC_CLIENT_SERIES_ENABLED', True, 'v_radar_palc_client_series', False),
+    'SPHC': ('SAPH', 'SAPH_CLIENT_SERIES_ENABLED', True, 'v_radar_saph_client_series', True),
+    'STBC': ('SITAB', 'SITAB_CLIENT_SERIES_ENABLED', False, 'v_radar_sitab_client_series', True),
 }
 
 TAX_LABELS = {
@@ -26,8 +27,8 @@ def fetch_palc_series(database_url, ticker='PALC'):
     import psycopg
     from psycopg import sql
 
-    view = COMPANIES[ticker][3]
-    tax_column = sql.Identifier('tax_basis') if ticker == 'SPHC' else sql.SQL('NULL::text')
+    _, _, _, view, has_tax_basis = COMPANIES[ticker]
+    tax_column = sql.Identifier('tax_basis') if has_tax_basis else sql.SQL('NULL::text')
 
     with psycopg.connect(database_url, connect_timeout=12,
                          options='-c statement_timeout=15000') as conn:
@@ -70,7 +71,7 @@ def comparison(rows):
 
 
 def render_client_series(st, ticker='PALC'):
-    name, option, default, _ = COMPANIES[ticker]
+    name, option, default, _, has_tax_basis = COMPANIES[ticker]
     if st.secrets.get(option, default) is not True:
         return
 
@@ -91,7 +92,7 @@ def render_client_series(st, ticker='PALC'):
 
     st.dataframe(table, hide_index=True, use_container_width=True)
     visible = rows.loc[rows['year'].isin(published_window(rows)) & rows['indicator'].isin(SERIES)]
-    if ticker == 'SPHC':
+    if has_tax_basis:
         dividends = visible.loc[visible['indicator'].eq('DIVIDEND_NET_PER_SHARE')]
         for tax_basis, observations in dividends.groupby('tax_basis'):
             years = ', '.join(map(str, sorted(observations['year'].unique())))

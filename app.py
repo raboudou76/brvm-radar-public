@@ -131,13 +131,17 @@ st.title('◈ BRVM RADAR')
 st.caption('Bêta publique · Plateforme indépendante de recherche et d’aide à la décision · Données non garanties en temps réel')
 st.info('Données issues de pages publiques BRVM lorsque la connexion fonctionne. Vérifiez toujours la date, le volume et le cours sur la source officielle. Ce service n’est pas affilié à la BRVM.')
 
-palc_enabled = saph_enabled = False
+enabled_series = {}
 if menu == 'Fiche action':
     from streamlit.errors import StreamlitSecretNotFoundError
+    from brvm_client_series import COMPANIES, render_client_series
 
     try:
-        palc_enabled = st.secrets.get('PALC_CLIENT_SERIES_ENABLED', True) is True
-        saph_enabled = st.secrets.get('SAPH_CLIENT_SERIES_ENABLED', True) is True
+        enabled_series = {
+            ticker: name
+            for ticker, (name, option, default, _, _) in COMPANIES.items()
+            if st.secrets.get(option, default) is True
+        }
     except StreamlitSecretNotFoundError:
         pass
 
@@ -149,7 +153,7 @@ if menu in ['Dashboard financier','Vue du marché','Radar court terme','Fiche ac
         if menu == 'Dashboard financier':
             st.subheader('V2.8.4 — Historique financier et croissance')
             render_synced_panel(st, title='Données validées indépendantes des cotations', key='v282_offline')
-        if not (palc_enabled or saph_enabled):
+        if not enabled_series:
             st.stop()
         df = pd.DataFrame(columns=['Symbole'])
     else:
@@ -184,11 +188,7 @@ elif menu=='Radar court terme':
     st.download_button('Exporter le radar CSV',ranked.to_csv(index=False).encode('utf-8-sig'),'brvm_radar_session.csv','text/csv')
 
 elif menu=='Fiche action':
-    symbols = set(df['Symbole'].tolist())
-    if palc_enabled:
-        symbols.add('PALC')
-    if saph_enabled:
-        symbols.add('SPHC')
+    symbols = set(df['Symbole']).union(enabled_series)
     if not symbols:
         st.info('Aucun titre disponible.')
         st.stop()
@@ -196,7 +196,7 @@ elif menu=='Fiche action':
     symbol = st.selectbox('Action', sorted(symbols))
     quotes = df.loc[df['Symbole'].eq(symbol)]
     if quotes.empty:
-        st.subheader('PALMCI' if symbol == 'PALC' else 'SAPH')
+        st.subheader(enabled_series[symbol])
         st.info(f'Cotation de séance indisponible pour {symbol}.')
     else:
         row = quotes.iloc[0]
@@ -206,12 +206,8 @@ elif menu=='Fiche action':
         change.metric('Variation séance', f"{row['Variation %']:+.2f}%")
         volume.metric('Volume', f"{row['Volume']:,.0f}")
 
-    if symbol == 'PALC' and palc_enabled:
-        from brvm_client_series import render_client_series
-        render_client_series(st)
-    if symbol == 'SPHC' and saph_enabled:
-        from brvm_client_series import render_client_series
-        render_client_series(st, ticker='SPHC')
+    if symbol in enabled_series:
+        render_client_series(st, ticker=symbol)
     render_synced_panel(st, ticker=symbol, title='V2.8.4 — Données financières de cette action', key='v282_fiche')
     st.info('Le score Opportunity et la valorisation intrinsèque restent soumis à des données complémentaires vérifiées.')
 

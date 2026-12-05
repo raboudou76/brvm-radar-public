@@ -137,7 +137,7 @@ if menu == 'Fiche action':
 
     try:
         palc_enabled = st.secrets.get('PALC_CLIENT_SERIES_ENABLED', True) is True
-        saph_enabled = st.secrets.get('SAPH_CLIENT_SERIES_ENABLED', False) is True
+        saph_enabled = st.secrets.get('SAPH_CLIENT_SERIES_ENABLED', True) is True
     except StreamlitSecretNotFoundError:
         pass
 

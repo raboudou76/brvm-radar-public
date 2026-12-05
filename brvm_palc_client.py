@@ -13,7 +13,7 @@ SERIES = {
 
 COMPANIES = {
     'PALC': ('PALMCI', 'PALC_CLIENT_SERIES_ENABLED', True, 'v_radar_palc_client_series'),
-    'SPHC': ('SAPH', 'SAPH_CLIENT_SERIES_ENABLED', False, 'v_radar_saph_client_series'),
+    'SPHC': ('SAPH', 'SAPH_CLIENT_SERIES_ENABLED', True, 'v_radar_saph_client_series'),
 }
 
 TAX_LABELS = {

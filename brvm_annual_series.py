@@ -12,9 +12,9 @@ SERIES = {
 
 
 COMPANIES = {
-    'PALC': ('PALMCI', 'PALC_CLIENT_SERIES_ENABLED', True, 'v_radar_palc_client_series', False),
-    'SPHC': ('SAPH', 'SAPH_CLIENT_SERIES_ENABLED', True, 'v_radar_saph_client_series', True),
-    'STBC': ('SITAB', 'SITAB_CLIENT_SERIES_ENABLED', True, 'v_radar_sitab_client_series', True),
+    'PALC': ('PALMCI', 'PALC_CLIENT_SERIES_ENABLED', True, False),
+    'SPHC': ('SAPH', 'SAPH_CLIENT_SERIES_ENABLED', True, True),
+    'STBC': ('SITAB', 'SITAB_CLIENT_SERIES_ENABLED', True, True),
 }
 
 TAX_LABELS = {
@@ -25,19 +25,16 @@ TAX_LABELS = {
 
 def fetch_palc_series(database_url, ticker='PALC'):
     import psycopg
-    from psycopg import sql
-
-    _, _, _, view, has_tax_basis = COMPANIES[ticker]
-    tax_column = sql.Identifier('tax_basis') if has_tax_basis else sql.SQL('NULL::text')
 
     with psycopg.connect(database_url, connect_timeout=12,
                          options='-c statement_timeout=15000') as conn:
         with conn.cursor() as cursor:
             cursor.execute('SET TRANSACTION READ ONLY')
-            cursor.execute(sql.SQL("""
-                SELECT fiscal_year, indicator, amount_xof, source_url, source_page, {}
-                FROM public.{}
-            """).format(tax_column, sql.Identifier(view)))
+            cursor.execute("""
+                SELECT fiscal_year, indicator, amount_xof, source_url, source_page, tax_basis
+                FROM public.v_radar_annual_series
+                WHERE ticker = %s
+            """, (ticker,))
             return pd.DataFrame(cursor.fetchall(), columns=[
                 'year', 'indicator', 'amount', 'source', 'page', 'tax_basis',
             ])
@@ -71,7 +68,7 @@ def comparison(rows):
 
 
 def render_client_series(st, ticker='PALC'):
-    name, option, default, _, has_tax_basis = COMPANIES[ticker]
+    name, option, default, has_tax_basis = COMPANIES[ticker]
     if st.secrets.get(option, default) is not True:
         return
 

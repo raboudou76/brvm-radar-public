@@ -139,7 +139,7 @@ if menu == 'Fiche action':
     try:
         enabled_series = {
             ticker: name
-            for ticker, (name, option, default, _, _) in COMPANIES.items()
+            for ticker, (name, option, default, _) in COMPANIES.items()
             if st.secrets.get(option, default) is True
         }
     except StreamlitSecretNotFoundError:

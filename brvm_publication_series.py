@@ -19,6 +19,15 @@ COMPANIES = {
     'BOAB': ('BOA Bénin', 'BOAB_CLIENT_SERIES_ENABLED', False, True),
 }
 
+# Bulletin officiel de la cote du 3 décembre 2026, marché des actions.
+BRVM_SECTORS = {
+    'PALC': 'Consommation de base',
+    'SPHC': 'Consommation de base',
+    'STBC': 'Consommation de base',
+    'SDCC': 'Services publics',
+    'BOAB': 'Services financiers',
+}
+
 TAX_LABELS = {
     'NET_PUBLIE_PROFIL_NON_PRECISE': 'Net publié · profil fiscal non précisé',
     'CALCULE_PERSONNE_PHYSIQUE_IRVM_12': 'Net calculé · personne physique, IRVM 12 %',
@@ -69,6 +78,102 @@ def comparison(rows):
     return pd.DataFrame(result)
 
 
+def annual_ratios(rows, *, formatted=True):
+    years = published_window(rows)
+    financial_rows = rows.loc[
+        rows['indicator'].isin(('NET_INCOME', 'EQUITY'))
+        & rows['year'].between(years.start - 1, years.stop - 1)
+    ]
+    amounts = financial_rows.pivot(index='year', columns='indicator', values='amount')
+    amounts = amounts.reindex(index=range(years.start - 1, years.stop),
+                              columns=['NET_INCOME', 'EQUITY'])
+
+    growth = {'Indicateur': 'Croissance du résultat net', 'Unité': '%'}
+    roe = {'Indicateur': 'Rentabilité des capitaux propres (ROE)', 'Unité': '%'}
+    missing = 'Non disponible' if formatted else None
+    for year in years:
+        previous_income, opening_equity = amounts.loc[year - 1]
+        income, closing_equity = amounts.loc[year]
+        growth[str(year)] = missing
+        roe[str(year)] = missing
+        if pd.isna(income):
+            continue
+        if pd.notna(previous_income) and previous_income > 0:
+            rate = 100 * (income - previous_income) / previous_income
+            growth[str(year)] = f'{rate:.2f}'.replace('.', ',') if formatted else float(rate)
+        if pd.notna(opening_equity) and pd.notna(closing_equity):
+            average_equity = (opening_equity + closing_equity) / 2
+            if average_equity > 0:
+                rate = 100 * income / average_equity
+                roe[str(year)] = f'{rate:.2f}'.replace('.', ',') if formatted else float(rate)
+    return pd.DataFrame([growth, roe])
+
+
+def render_annual_dashboard(st, companies):
+    st.subheader('Comparaison annuelle des sociétés')
+    if not companies:
+        st.info('Aucune comparaison annuelle activée.')
+        return
+
+    @st.cache_data(ttl=300, show_spinner=False)
+    def load(database_url, selected_tickers):
+        return {ticker: fetch_palc_series(database_url, ticker) for ticker in selected_tickers}
+
+    try:
+        histories = load(st.secrets['DATABASE_URL'], tuple(companies))
+        observations = []
+        for ticker, rows in histories.items():
+            ratios = annual_ratios(rows, formatted=False)
+            net_income = rows.loc[rows['indicator'].eq('NET_INCOME')].set_index('year')['amount']
+            for year in published_window(rows):
+                amount = net_income.get(year)
+                observations.append({
+                    'Exercice': year,
+                    'Société': companies[ticker],
+                    'Symbole': ticker,
+                    'Secteur': BRVM_SECTORS.get(ticker, 'Non renseigné'),
+                    'Résultat net (Md FCFA)': float(amount / Decimal('1000000000')) if pd.notna(amount) else None,
+                    'Croissance du résultat net (%)': ratios.at[0, str(year)],
+                    'ROE (%)': ratios.at[1, str(year)],
+                })
+    except Exception:
+        st.warning('La comparaison annuelle est temporairement indisponible.')
+        return
+    if not observations:
+        st.info('Aucun exercice disponible pour cette comparaison.')
+        return
+
+    table = pd.DataFrame(observations)
+    first, second = st.columns(2)
+    year = first.selectbox('Exercice', sorted(table['Exercice'].unique(), reverse=True))
+    selected = table.loc[table['Exercice'].eq(year)].drop(columns='Exercice')
+    sector = second.selectbox('Secteur', ['Tous les secteurs', *sorted(selected['Secteur'].unique())])
+    if sector != 'Tous les secteurs':
+        selected = selected.loc[selected['Secteur'].eq(sector)]
+    formats = {
+        'Résultat net (Md FCFA)': '{:.4f}',
+        'Croissance du résultat net (%)': '{:.2f}',
+        'ROE (%)': '{:.2f}',
+    }
+    sort_column = st.selectbox('Trier par', ['Société', *formats])
+    selected = selected.sort_values(sort_column, ascending=sort_column == 'Société')
+    display = selected.copy()
+    for column, number_format in formats.items():
+        display[column] = selected[column].map(
+            lambda value: number_format.format(value).replace('.', ',')
+            if pd.notna(value) else 'Non disponible'
+        )
+    st.dataframe(display, hide_index=True, use_container_width=True)
+    ticker = st.selectbox('Société à consulter', selected['Symbole'].tolist(),
+                          format_func=companies.get)
+
+    def open_action():
+        st.session_state['radar_action'] = ticker
+        st.session_state['radar_navigation'] = 'Fiche action'
+
+    st.button('Ouvrir la fiche action', on_click=open_action)
+
+
 def render_client_series(st, ticker='PALC'):
     name, option, default, has_tax_basis = COMPANIES[ticker]
     if st.secrets.get(option, default) is not True:
@@ -82,6 +187,7 @@ def render_client_series(st, ticker='PALC'):
     try:
         rows = load(st.secrets['DATABASE_URL'], ticker)
         table = comparison(rows)
+        ratios = annual_ratios(rows)
     except Exception:
         st.warning(f'La comparaison annuelle {name} est temporairement indisponible.')
         return
@@ -90,6 +196,13 @@ def render_client_series(st, ticker='PALC'):
         return
 
     st.dataframe(table, hide_index=True, use_container_width=True)
+    st.markdown('**Ratios annuels**')
+    st.dataframe(ratios, hide_index=True, use_container_width=True)
+    st.caption(
+        'Croissance du résultat net calculée si le résultat de l’exercice précédent est positif. '
+        'ROE calculé sur la moyenne des capitaux propres d’ouverture et de clôture, '
+        'si cette moyenne est positive.'
+    )
     visible = rows.loc[rows['year'].isin(published_window(rows)) & rows['indicator'].isin(SERIES)]
     if has_tax_basis:
         dividends = visible.loc[visible['indicator'].eq('DIVIDEND_NET_PER_SHARE')]

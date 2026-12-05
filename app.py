@@ -124,7 +124,7 @@ def score_session(df):
 
 st.sidebar.title('◈ BRVM RADAR')
 st.sidebar.caption('Investment Intelligence · V2.8.9.4 — Data Engine')
-menu=st.sidebar.radio('Navigation',['Données validées (PostgreSQL)','Dashboard financier','Vue du marché','Synchronisation BRVM','Radar court terme','Fiche action','Analyse fondamentale','Actualisation T1 / S1 / T3','Valorisation et dividendes','Valeur intrinsèque','Publications financières','Analyser un PDF','Portefeuille','Méthodologie','Informations légales'])
+menu=st.sidebar.radio('Navigation',['Données validées (PostgreSQL)','Dashboard financier','Vue du marché','Synchronisation BRVM','Radar court terme','Fiche action','Analyse fondamentale','Actualisation T1 / S1 / T3','Valorisation et dividendes','Valeur intrinsèque','Publications financières','Analyser un PDF','Portefeuille','Méthodologie','Informations légales'], key='radar_navigation')
 st.sidebar.link_button('Site officiel BRVM',BASE)
 st.sidebar.caption('Bêta publique · Aucun compte ni ordre de bourse')
 st.title('◈ BRVM RADAR')
@@ -132,9 +132,9 @@ st.caption('Bêta publique · Plateforme indépendante de recherche et d’aide 
 st.info('Données issues de pages publiques BRVM lorsque la connexion fonctionne. Vérifiez toujours la date, le volume et le cours sur la source officielle. Ce service n’est pas affilié à la BRVM.')
 
 enabled_series = {}
-if menu == 'Fiche action':
+if menu in ('Fiche action', 'Dashboard financier'):
     from streamlit.errors import StreamlitSecretNotFoundError
-    from brvm_publication_series import COMPANIES, render_client_series
+    from brvm_publication_series import COMPANIES, render_annual_dashboard, render_client_series
 
     try:
         enabled_series = {
@@ -151,8 +151,10 @@ if menu in ['Dashboard financier','Vue du marché','Radar court terme','Fiche ac
         st.error(f'Connexion BRVM indisponible ou format modifié : {exc}')
         st.info('Aucun cours de démonstration ne remplace les cours officiels.')
         if menu == 'Dashboard financier':
+            render_annual_dashboard(st, enabled_series)
             st.subheader('V2.8.4 — Historique financier et croissance')
             render_synced_panel(st, title='Données validées indépendantes des cotations', key='v282_offline')
+            st.stop()
         if not enabled_series:
             st.stop()
         df = pd.DataFrame(columns=['Symbole'])
@@ -167,6 +169,8 @@ elif menu=='Données validées (PostgreSQL)':
     render_validated_financials(st)
 
 elif menu=='Dashboard financier':
+    render_annual_dashboard(st, enabled_series)
+    st.divider()
     unified_dashboard_page(df)
     st.divider()
     render_synced_panel(st, title='V2.8.4 — Historique financier et croissance', key='v282_dashboard')
@@ -193,7 +197,7 @@ elif menu=='Fiche action':
         st.info('Aucun titre disponible.')
         st.stop()
 
-    symbol = st.selectbox('Action', sorted(symbols))
+    symbol = st.selectbox('Action', sorted(symbols), key='radar_action')
     quotes = df.loc[df['Symbole'].eq(symbol)]
     if quotes.empty:
         st.subheader(enabled_series[symbol])

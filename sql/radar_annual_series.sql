@@ -22,7 +22,15 @@ WITH rapports (ticker, exercice, exercice_rapport, sha256) AS (
     ('SDCC', 2022, 2022, '4fd1d78f90bb6300c8786169c7b1a03d283292939a0f32671fb099737e1284a8'),
     ('SDCC', 2023, 2024, '9b40ccacecff9e7d4ab819e6e18a2635cc696fef3aff6e73633345b96b924ee9'),
     ('SDCC', 2024, 2024, '9b40ccacecff9e7d4ab819e6e18a2635cc696fef3aff6e73633345b96b924ee9'),
-    ('SDCC', 2025, 2025, 'b0e8906f2d7fc0a67afaf413198bbaf53aedb584cfbd085cb27217c2a1cdfdac')
+    ('SDCC', 2025, 2025, 'b0e8906f2d7fc0a67afaf413198bbaf53aedb584cfbd085cb27217c2a1cdfdac'),
+    ('BOAB', 2021, 2022, 'fe425e1e008995ec868583bdab91b876158b7218182be436f8290b2a6e84080a'),
+    ('BOAB', 2022, 2022, 'fe425e1e008995ec868583bdab91b876158b7218182be436f8290b2a6e84080a'),
+    ('BOAB', 2023, 2024, '4059fac30d58ea7fe736827e9fe9396711d17ceab7aa165293bf34356b26aaa7'),
+    ('BOAB', 2024, 2024, '4059fac30d58ea7fe736827e9fe9396711d17ceab7aa165293bf34356b26aaa7'),
+    ('BOAB', 2024, 2025, '0891d841e4e472ee336e9ac56923227160a2afa44814e3002d37e6db51f16528'),
+    ('BOAB', 2024, 2025, '9b417faf8246246f10ef70e42c7d0b5c53bbfa07d2871bc45884839c4638d03d'),
+    ('BOAB', 2025, 2025, '0891d841e4e472ee336e9ac56923227160a2afa44814e3002d37e6db51f16528'),
+    ('BOAB', 2025, 2025, '9b417faf8246246f10ef70e42c7d0b5c53bbfa07d2871bc45884839c4638d03d')
 ),
 dividendes (ticker, exercice, paiement, url, page, base_fiscale, net_xof) AS (
   VALUES
@@ -45,7 +53,12 @@ dividendes (ticker, exercice, paiement, url, page, base_fiscale, net_xof) AS (
     ('SDCC', 2022, DATE '2023-09-15', 'https://www.brvm.org/sites/default/files/20230821_-_avis_ndeg174_brvmdg_-_paiement_de_dividendes_exercice_2022_-_sode_ci.pdf', 1, 'NET_PUBLIE_PROFIL_NON_PRECISE', 450::numeric),
     ('SDCC', 2023, DATE '2024-09-25', 'https://www.brvm.org/sites/default/files/20240812_-_avis_ndeg189_brvmdg_-_paiement_de_dividendes_exercice_2023_-_sode_ci.pdf', 1, 'NET_PUBLIE_PROFIL_NON_PRECISE', 481.5::numeric),
     ('SDCC', 2024, DATE '2025-09-30', 'https://www.brvm.org/sites/default/files/20240821_-_avis_ndeg206_brvmdg_-_paiement_de_dividendes_exercice_2024_-_sode_ci.pdf', 1, 'CALCULE_PERSONNE_PHYSIQUE_IRVM_12', 352::numeric),
-    ('SDCC', 2025, DATE '2026-09-16', 'https://www.brvm.org/sites/default/files/20260902_-_avis_ndeg259_brvmdg_-_paiement_de_dividendes_exercice_2025_-_sode_ci.pdf', 1, 'CALCULE_PERSONNE_PHYSIQUE_IRVM_12', 462::numeric)
+    ('SDCC', 2025, DATE '2026-09-16', 'https://www.brvm.org/sites/default/files/20260902_-_avis_ndeg259_brvmdg_-_paiement_de_dividendes_exercice_2025_-_sode_ci.pdf', 1, 'CALCULE_PERSONNE_PHYSIQUE_IRVM_12', 462::numeric),
+    ('BOAB', 2021, DATE '2022-05-25', 'https://www.brvm.org/sites/default/files/20220427_-_avis_ndeg067_brvmdg_-_paiement_de_dividendes_exo_2021_-_boab_0.pdf', 1, 'NET_PUBLIE_PROFIL_NON_PRECISE', 546::numeric),
+    ('BOAB', 2022, DATE '2023-05-25', 'https://www.brvm.org/sites/default/files/20230420_-_avis_ndeg064_brvmdg_-_paiement_de_dividendes_exo_2022_-_boab.pdf', 1, 'NET_PUBLIE_PROFIL_NON_PRECISE', 627::numeric),
+    ('BOAB', 2023, DATE '2024-05-27', 'https://www.brvm.org/sites/default/files/20240422_-_avis_ndeg070_brvmdg_-_paiement_de_dividendes_exo_2023_-_boab.pdf', 1, 'NET_PUBLIE_PROFIL_NON_PRECISE', 706::numeric),
+    ('BOAB', 2024, DATE '2025-06-03', 'https://www.brvm.org/sites/default/files/20250519_-_avis_ndeg113_brvmdg_-_paiement_de_dividendes_exo_2024_-_boab.pdf', 1, 'NET_PUBLIE_PROFIL_NON_PRECISE', 468::numeric),
+    ('BOAB', 2025, DATE '2026-05-26', 'https://www.brvm.org/sites/default/files/20260508_-_avis_ndeg121_brvmdg_-_paiement_de_dividendes_exo_2025_-_boab.pdf', 1, 'NET_PUBLIE_PROFIL_NON_PRECISE', 585::numeric)
 )
 SELECT c.ticker, f.fiscal_year, f.standardized_account AS indicator,
        f.amount AS amount_xof, r.report_url AS source_url,
@@ -62,6 +75,11 @@ JOIN rapports AS source
 WHERE r.report_status IN ('DRAFT', 'ACTIVE')
   AND r.fiscal_period = 'ANNUEL'
   AND f.standardized_account IN ('TOTAL_ASSETS', 'EQUITY', 'NET_INCOME')
+  AND (
+    source.ticker <> 'BOAB' OR source.exercice <> 2024
+    OR (source.exercice_rapport = 2024 AND f.standardized_account = 'TOTAL_ASSETS')
+    OR (source.exercice_rapport = 2025 AND f.standardized_account IN ('EQUITY', 'NET_INCOME'))
+  )
   AND f.fiscal_period = 'ANNUEL'
   AND f.period_basis = 'REPORTED'
   AND f.currency = 'XOF'

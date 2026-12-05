@@ -16,6 +16,7 @@ COMPANIES = {
     'SPHC': ('SAPH', 'SAPH_CLIENT_SERIES_ENABLED', True, True),
     'STBC': ('SITAB', 'SITAB_CLIENT_SERIES_ENABLED', True, True),
     'SDCC': ('SODECI', 'SDCC_CLIENT_SERIES_ENABLED', False, True),
+    'BOAB': ('BOA Bénin', 'BOAB_CLIENT_SERIES_ENABLED', False, True),
 }
 
 TAX_LABELS = {

@@ -207,11 +207,11 @@ elif menu=='Fiche action':
         volume.metric('Volume', f"{row['Volume']:,.0f}")
 
     if symbol == 'PALC' and palc_enabled:
-        from brvm_palc_client import render_palc_client
-        render_palc_client(st)
+        from brvm_client_series import render_client_series
+        render_client_series(st)
     if symbol == 'SPHC' and saph_enabled:
-        from brvm_palc_client import render_palc_client
-        render_palc_client(st, ticker='SPHC')
+        from brvm_client_series import render_client_series
+        render_client_series(st, ticker='SPHC')
     render_synced_panel(st, ticker=symbol, title='V2.8.4 — Données financières de cette action', key='v282_fiche')
     st.info('Le score Opportunity et la valorisation intrinsèque restent soumis à des données complémentaires vérifiées.')
 

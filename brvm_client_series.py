@@ -69,7 +69,7 @@ def comparison(rows):
     return pd.DataFrame(result)
 
 
-def render_palc_client(st, ticker='PALC'):
+def render_client_series(st, ticker='PALC'):
     name, option, default, _ = COMPANIES[ticker]
     if st.secrets.get(option, default) is not True:
         return

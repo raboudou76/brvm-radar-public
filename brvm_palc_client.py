@@ -1,4 +1,4 @@
-"""Comparaison annuelle PALMCI sur la fiche action du Radar."""
+"""Comparaisons annuelles sur la fiche action du Radar."""
 from decimal import Decimal
 
 import pandas as pd
@@ -11,19 +11,34 @@ SERIES = {
 }
 
 
-def fetch_palc_series(database_url):
+COMPANIES = {
+    'PALC': ('PALMCI', 'PALC_CLIENT_SERIES_ENABLED', True, 'v_radar_palc_client_series'),
+    'SPHC': ('SAPH', 'SAPH_CLIENT_SERIES_ENABLED', False, 'v_radar_saph_client_series'),
+}
+
+TAX_LABELS = {
+    'NET_PUBLIE_PROFIL_NON_PRECISE': 'Net publié · profil fiscal non précisé',
+    'CALCULE_PERSONNE_PHYSIQUE_IRVM_12': 'Net calculé · personne physique, IRVM 12 %',
+}
+
+
+def fetch_palc_series(database_url, ticker='PALC'):
     import psycopg
+    from psycopg import sql
+
+    view = COMPANIES[ticker][3]
+    tax_column = sql.Identifier('tax_basis') if ticker == 'SPHC' else sql.SQL('NULL::text')
 
     with psycopg.connect(database_url, connect_timeout=12,
                          options='-c statement_timeout=15000') as conn:
         with conn.cursor() as cursor:
             cursor.execute('SET TRANSACTION READ ONLY')
-            cursor.execute("""
-                SELECT fiscal_year, indicator, amount_xof, source_url, source_page
-                FROM public.v_radar_palc_client_series
-            """)
+            cursor.execute(sql.SQL("""
+                SELECT fiscal_year, indicator, amount_xof, source_url, source_page, {}
+                FROM public.{}
+            """).format(tax_column, sql.Identifier(view)))
             return pd.DataFrame(cursor.fetchall(), columns=[
-                'year', 'indicator', 'amount', 'source', 'page',
+                'year', 'indicator', 'amount', 'source', 'page', 'tax_basis',
             ])
 
 
@@ -54,20 +69,21 @@ def comparison(rows):
     return pd.DataFrame(result)
 
 
-def render_palc_client(st):
-    if st.secrets.get('PALC_CLIENT_SERIES_ENABLED', True) is not True:
+def render_palc_client(st, ticker='PALC'):
+    name, option, default, _ = COMPANIES[ticker]
+    if st.secrets.get(option, default) is not True:
         return
 
     @st.cache_data(ttl=300, show_spinner=False)
-    def load(_database_url):
-        return fetch_palc_series(_database_url)
+    def load(_database_url, selected_ticker):
+        return fetch_palc_series(_database_url, selected_ticker)
 
-    st.subheader('Comparaison annuelle PALMCI')
+    st.subheader(f'Comparaison annuelle {name}')
     try:
-        rows = load(st.secrets['DATABASE_URL'])
+        rows = load(st.secrets['DATABASE_URL'], ticker)
         table = comparison(rows)
     except Exception:
-        st.warning('La comparaison annuelle PALMCI est temporairement indisponible.')
+        st.warning(f'La comparaison annuelle {name} est temporairement indisponible.')
         return
     if len(table.columns) == 2:
         st.info('Aucun exercice disponible pour cette comparaison.')
@@ -75,7 +91,13 @@ def render_palc_client(st):
 
     st.dataframe(table, hide_index=True, use_container_width=True)
     visible = rows.loc[rows['year'].isin(published_window(rows)) & rows['indicator'].isin(SERIES)]
-    for (url, page), source_rows in visible.groupby(['source', 'page']):
+    if ticker == 'SPHC':
+        dividends = visible.loc[visible['indicator'].eq('DIVIDEND_NET_PER_SHARE')]
+        for tax_basis, observations in dividends.groupby('tax_basis'):
+            years = ', '.join(map(str, sorted(observations['year'].unique())))
+            st.caption(f"{years} · {TAX_LABELS.get(tax_basis, 'Base fiscale non précisée')}")
+    for (url, page), source_rows in visible.groupby(['source', 'page'], dropna=False):
         labels = dict.fromkeys(SERIES[code][0] for code in source_rows['indicator'])
         years = ', '.join(map(str, sorted(source_rows['year'].unique())))
-        st.caption(f"{years} · {', '.join(labels)} · [Source]({url}) · PDF p. {page}")
+        page_label = f" · PDF p. {int(page)}" if pd.notna(page) else ""
+        st.caption(f"{years} · {', '.join(labels)} · [Source]({url}){page_label}")

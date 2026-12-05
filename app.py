@@ -131,12 +131,13 @@ st.title('◈ BRVM RADAR')
 st.caption('Bêta publique · Plateforme indépendante de recherche et d’aide à la décision · Données non garanties en temps réel')
 st.info('Données issues de pages publiques BRVM lorsque la connexion fonctionne. Vérifiez toujours la date, le volume et le cours sur la source officielle. Ce service n’est pas affilié à la BRVM.')
 
-palc_enabled = False
+palc_enabled = saph_enabled = False
 if menu == 'Fiche action':
     from streamlit.errors import StreamlitSecretNotFoundError
 
     try:
         palc_enabled = st.secrets.get('PALC_CLIENT_SERIES_ENABLED', True) is True
+        saph_enabled = st.secrets.get('SAPH_CLIENT_SERIES_ENABLED', False) is True
     except StreamlitSecretNotFoundError:
         pass
 
@@ -148,7 +149,7 @@ if menu in ['Dashboard financier','Vue du marché','Radar court terme','Fiche ac
         if menu == 'Dashboard financier':
             st.subheader('V2.8.4 — Historique financier et croissance')
             render_synced_panel(st, title='Données validées indépendantes des cotations', key='v282_offline')
-        if not palc_enabled:
+        if not (palc_enabled or saph_enabled):
             st.stop()
         df = pd.DataFrame(columns=['Symbole'])
     else:
@@ -186,6 +187,8 @@ elif menu=='Fiche action':
     symbols = set(df['Symbole'].tolist())
     if palc_enabled:
         symbols.add('PALC')
+    if saph_enabled:
+        symbols.add('SPHC')
     if not symbols:
         st.info('Aucun titre disponible.')
         st.stop()
@@ -193,8 +196,8 @@ elif menu=='Fiche action':
     symbol = st.selectbox('Action', sorted(symbols))
     quotes = df.loc[df['Symbole'].eq(symbol)]
     if quotes.empty:
-        st.subheader('PALMCI')
-        st.info('Cotation de séance indisponible pour PALC.')
+        st.subheader('PALMCI' if symbol == 'PALC' else 'SAPH')
+        st.info(f'Cotation de séance indisponible pour {symbol}.')
     else:
         row = quotes.iloc[0]
         st.subheader(row['Société'])
@@ -206,6 +209,9 @@ elif menu=='Fiche action':
     if symbol == 'PALC' and palc_enabled:
         from brvm_palc_client import render_palc_client
         render_palc_client(st)
+    if symbol == 'SPHC' and saph_enabled:
+        from brvm_palc_client import render_palc_client
+        render_palc_client(st, ticker='SPHC')
     render_synced_panel(st, ticker=symbol, title='V2.8.4 — Données financières de cette action', key='v282_fiche')
     st.info('Le score Opportunity et la valorisation intrinsèque restent soumis à des données complémentaires vérifiées.')
 

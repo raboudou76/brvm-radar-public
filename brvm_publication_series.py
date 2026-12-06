@@ -169,7 +169,36 @@ def render_annual_dashboard(st, companies):
             lambda value: number_format.format(value).replace('.', ',')
             if pd.notna(value) else 'Non disponible'
         )
-    st.dataframe(display, hide_index=True, use_container_width=True)
+    table_html = display.to_html(index=False, escape=True, border=0)
+    for label, wrapped_label in {
+        'Résultat net (Md FCFA)': 'Résultat net<br>(Md FCFA)',
+        'Croissance du résultat net (%)': '<abbr title="Croissance du résultat net">Croissance du RN</abbr><br>(%)',
+        'ROE (%)': 'ROE<br>(%)',
+    }.items():
+        table_html = table_html.replace(f'<th>{label}</th>', f'<th>{wrapped_label}</th>')
+    st.html(
+        '<style>'
+        '.radar-annual-table { overflow-x: auto; margin-bottom: 1rem; '
+        'border: 1px solid rgba(128, 128, 128, .5); border-radius: 8px; }'
+        '.radar-annual-table table { width: 100%; min-width: 760px; table-layout: fixed; '
+        'border-collapse: collapse; margin: 0; font-size: .9rem; line-height: 1.35; }'
+        '.radar-annual-table th, .radar-annual-table td { padding: .45rem .55rem; '
+        'text-align: left; vertical-align: middle; white-space: normal; '
+        'border: 1px solid rgba(128, 128, 128, .45); }'
+        '.radar-annual-table th { background: rgba(128, 128, 128, .14); '
+        'font-weight: 600; white-space: nowrap; }'
+        '.radar-annual-table abbr { text-decoration: none; }'
+        '.radar-annual-table tbody tr:nth-child(even) { background: rgba(128, 128, 128, .05); }'
+        '.radar-annual-table th:nth-child(1) { width: 29%; }'
+        '.radar-annual-table th:nth-child(2) { width: 10%; }'
+        '.radar-annual-table th:nth-child(3) { width: 22%; }'
+        '.radar-annual-table th:nth-child(4) { width: 13%; }'
+        '.radar-annual-table th:nth-child(5) { width: 15%; }'
+        '.radar-annual-table th:nth-child(6) { width: 11%; }'
+        '.radar-annual-table td:nth-child(n+4) { text-align: right; font-variant-numeric: tabular-nums; }'
+        '</style>'
+        f'<div class="radar-annual-table">{table_html}</div>'
+    )
     ticker = st.selectbox('Société à consulter', selected['Symbole'].tolist(),
                           format_func=companies.get)
 

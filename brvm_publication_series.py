@@ -17,6 +17,9 @@ COMPANIES = {
     'STBC': ('SITAB', 'SITAB_CLIENT_SERIES_ENABLED', True, True),
     'SDCC': ('SODECI', 'SDCC_CLIENT_SERIES_ENABLED', False, True),
     'BOAB': ('BOA Bénin', 'BOAB_CLIENT_SERIES_ENABLED', False, True),
+    'SMBC': ('SMB', 'SMBC_CLIENT_SERIES_ENABLED', False, True),
+    'CBIBF': ('Coris Burkina Faso', 'CBIBF_CLIENT_SERIES_ENABLED', False, True),
+    'SGBC': ('Société Générale Côte d’Ivoire', 'SGBC_CLIENT_SERIES_ENABLED', False, True),
 }
 
 # Bulletin officiel de la cote du 3 décembre 2026, marché des actions.
@@ -26,6 +29,9 @@ BRVM_SECTORS = {
     'STBC': 'Consommation de base',
     'SDCC': 'Services publics',
     'BOAB': 'Services financiers',
+    'SMBC': 'Énergie',
+    'CBIBF': 'Services financiers',
+    'SGBC': 'Services financiers',
 }
 
 TAX_LABELS = {

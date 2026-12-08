@@ -132,6 +132,8 @@ st.caption('Bêta publique · Plateforme indépendante de recherche et d’aide 
 st.info('Données issues de pages publiques BRVM lorsque la connexion fonctionne. Vérifiez toujours la date, le volume et le cours sur la source officielle. Ce service n’est pas affilié à la BRVM.')
 
 enabled_series = {}
+complements_database_url = None
+complements_companies = {}
 if menu in ('Fiche action', 'Dashboard financier'):
     from streamlit.errors import StreamlitSecretNotFoundError
     from brvm_publication_series import COMPANIES, render_annual_dashboard, render_client_series
@@ -145,6 +147,16 @@ if menu in ('Fiche action', 'Dashboard financier'):
     except StreamlitSecretNotFoundError:
         pass
 
+if menu == 'Fiche action':
+    from radar_complements_pilotes import PILOTES, render_complements
+
+    try:
+        complements_database_url = st.secrets.get('BRVM_COMPLEMENTS_RECETTE_DATABASE_URL')
+    except StreamlitSecretNotFoundError:
+        pass
+    if complements_database_url:
+        complements_companies = {ticker: name for ticker, (name, _) in PILOTES.items()}
+
 if menu in ['Dashboard financier','Vue du marché','Radar court terme','Fiche action','Portefeuille']:
     try: df,updated=load_market()
     except Exception as exc:
@@ -155,7 +167,7 @@ if menu in ['Dashboard financier','Vue du marché','Radar court terme','Fiche ac
             st.subheader('V2.8.4 — Historique financier et croissance')
             render_synced_panel(st, title='Données validées indépendantes des cotations', key='v282_offline')
             st.stop()
-        if not enabled_series:
+        if not enabled_series and not (menu == 'Fiche action' and complements_companies):
             st.stop()
         df = pd.DataFrame(columns=['Symbole'])
     else:
@@ -192,7 +204,7 @@ elif menu=='Radar court terme':
     st.download_button('Exporter le radar CSV',ranked.to_csv(index=False).encode('utf-8-sig'),'brvm_radar_session.csv','text/csv')
 
 elif menu=='Fiche action':
-    symbols = set(df['Symbole']).union(enabled_series)
+    symbols = set(df['Symbole']).union(enabled_series, complements_companies)
     if not symbols:
         st.info('Aucun titre disponible.')
         st.stop()
@@ -200,7 +212,7 @@ elif menu=='Fiche action':
     symbol = st.selectbox('Action', sorted(symbols), key='radar_action')
     quotes = df.loc[df['Symbole'].eq(symbol)]
     if quotes.empty:
-        st.subheader(enabled_series[symbol])
+        st.subheader(enabled_series.get(symbol) or complements_companies[symbol])
         st.info(f'Cotation de séance indisponible pour {symbol}.')
     else:
         row = quotes.iloc[0]
@@ -212,6 +224,7 @@ elif menu=='Fiche action':
 
     if symbol in enabled_series:
         render_client_series(st, ticker=symbol)
+    render_complements(st, symbol, complements_database_url)
     render_synced_panel(st, ticker=symbol, title='V2.8.4 — Données financières de cette action', key='v282_fiche')
     st.info('Le score Opportunity et la valorisation intrinsèque restent soumis à des données complémentaires vérifiées.')
 

@@ -1,6 +1,6 @@
 """Compléments validés des trois sociétés pilotes, lus en base de recette."""
 import psycopg
-from psycopg import sql
+from psycopg import errors, sql
 from psycopg.rows import dict_row
 
 PILOTES = {
@@ -29,8 +29,21 @@ def render_complements(st, ticker, database_url):
                     sql.Identifier("public", pilot[1])
                 )
             ).fetchall()
+    except psycopg.ProgrammingError as exc:
+        if isinstance(exc, errors.UndefinedTable):
+            st.warning(f"La vue de recette des compléments {pilot[0]} est introuvable dans la base connectée.")
+        elif isinstance(exc, errors.InsufficientPrivilege):
+            st.warning(f"Le rôle PostgreSQL n’a pas le droit de lire les compléments {pilot[0]}.")
+        elif exc.sqlstate is None:
+            st.warning("Le format du secret BRVM_COMPLEMENTS_RECETTE_DATABASE_URL est invalide.")
+        else:
+            st.warning("La requête des compléments financiers a échoué.")
+        return
+    except psycopg.OperationalError:
+        st.warning("Connexion PostgreSQL à la recette impossible. Vérifie l’URL Session pooler et les identifiants du rôle de lecture.")
+        return
     except psycopg.Error:
-        st.info("Compléments financiers momentanément indisponibles.")
+        st.warning("La lecture des compléments financiers a échoué.")
         return
     if not records:
         return

@@ -209,7 +209,15 @@ elif menu=='Fiche action':
         st.info('Aucun titre disponible.')
         st.stop()
 
-    symbol = st.selectbox('Action', sorted(symbols), key='radar_action')
+    company_names = df.set_index('Symbole')['Société'].to_dict() if not df.empty else {}
+    company_names.update({ticker: entry[0] for ticker, entry in COMPANIES.items()})
+    action_labels = {
+        ticker: f'{ticker} — {company_names[ticker]}' if company_names.get(ticker) else ticker
+        for ticker in symbols
+    }
+    symbol = st.selectbox(
+        'Action', sorted(symbols), format_func=action_labels.__getitem__, key='radar_action',
+    )
     quotes = df.loc[df['Symbole'].eq(symbol)]
     if quotes.empty:
         st.subheader(enabled_series.get(symbol) or complements_companies[symbol])

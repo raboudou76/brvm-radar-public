@@ -65,8 +65,9 @@ def published_window(rows):
     return range(int(last_year) - 4, int(last_year) + 1)
 
 
-def comparison(rows):
-    years = published_window(rows)
+def comparison(rows, *, years=None):
+    if years is None:
+        years = published_window(rows)
     rows = rows.loc[rows['indicator'].isin(SERIES) & rows['year'].isin(years)]
     if rows.duplicated(['year', 'indicator']).any():
         raise ValueError('Plusieurs observations pour le même exercice et indicateur.')
@@ -84,8 +85,9 @@ def comparison(rows):
     return pd.DataFrame(result)
 
 
-def annual_ratios(rows, *, formatted=True):
-    years = published_window(rows)
+def annual_ratios(rows, *, formatted=True, years=None):
+    if years is None:
+        years = published_window(rows)
     financial_rows = rows.loc[
         rows['indicator'].isin(('NET_INCOME', 'EQUITY'))
         & rows['year'].between(years.start - 1, years.stop - 1)
@@ -221,8 +223,15 @@ def render_client_series(st, ticker='PALC'):
     st.subheader(f'Comparaison annuelle {name}')
     try:
         rows = load(st.secrets['DATABASE_URL'], ticker)
-        table = comparison(rows)
-        ratios = annual_ratios(rows)
+        years = published_window(rows)
+        older = rows.loc[
+            (rows['year'] < years.start) & rows['indicator'].isin(('TOTAL_ASSETS', 'EQUITY', 'NET_INCOME')),
+            'year',
+        ]
+        if not older.empty and st.checkbox('Afficher les exercices antérieurs', key=f'annual-history-{ticker}'):
+            years = range(int(older.min()), years.stop)
+        table = comparison(rows, years=years)
+        ratios = annual_ratios(rows, years=years)
     except Exception:
         st.warning(f'La comparaison annuelle {name} est temporairement indisponible.')
         return
@@ -238,7 +247,7 @@ def render_client_series(st, ticker='PALC'):
         'ROE calculé sur la moyenne des capitaux propres d’ouverture et de clôture, '
         'si cette moyenne est positive.'
     )
-    visible = rows.loc[rows['year'].isin(published_window(rows)) & rows['indicator'].isin(SERIES)]
+    visible = rows.loc[rows['year'].isin(years) & rows['indicator'].isin(SERIES)]
     if has_tax_basis:
         dividends = visible.loc[visible['indicator'].eq('DIVIDEND_NET_PER_SHARE')]
         for tax_basis, observations in dividends.groupby('tax_basis'):

@@ -225,7 +225,7 @@ def render_client_series(st, ticker='PALC'):
         rows = load(st.secrets['DATABASE_URL'], ticker)
         years = published_window(rows)
         older = rows.loc[
-            (rows['year'] < years.start) & rows['indicator'].isin(('TOTAL_ASSETS', 'EQUITY', 'NET_INCOME')),
+            (rows['year'] < years.start) & rows['indicator'].isin(SERIES),
             'year',
         ]
         if not older.empty and st.checkbox('Afficher les exercices antérieurs', key=f'annual-history-{ticker}'):
